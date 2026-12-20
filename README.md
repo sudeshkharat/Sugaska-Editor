@@ -50,6 +50,11 @@ Command line:
 
 Presets: `normal`, `dark`, `bright`, `sharp`.
 
+## Your logo
+
+Save the Sugaska logo as `static/logo.png` (inside the project folder). It shows
+at the top of the web page. If the file is missing, only the name is shown.
+
 ## Notes
 
 - The AI boost cuts the video into 540x960 frames, makes each one 2x bigger

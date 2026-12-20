@@ -18,89 +18,35 @@ app = Flask(__name__)
 FOLDER = "work"
 os.makedirs(FOLDER, exist_ok=True)
 
-# job id -> "working" / "done" / "error: ..."
+# job id -> {"status": "working" / "done" / "error", "percent": 0-100, "message": text}
 jobs = {}
-
-PAGE = """
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Sugaska Editor</title>
-  <style>
-    body { font-family: Arial; max-width: 480px; margin: 40px auto; }
-    label, button { display: block; margin: 14px 0; }
-    button { padding: 10px 20px; font-size: 16px; }
-  </style>
-</head>
-<body>
-  <h2>Sugaska Editor</h2>
-  <p>Fix lighting and quality of your Shorts video.</p>
-
-  <form id="form">
-    <label>Video: <input type="file" name="video" accept="video/*" required></label>
-    <label>Fix type:
-      <select name="preset">
-        <option value="normal">Normal</option>
-        <option value="dark">Dark video</option>
-        <option value="bright">Too bright</option>
-        <option value="sharp">Blurry</option>
-      </select>
-    </label>
-    <label><input type="checkbox" name="shorts" checked> Make vertical for Shorts (1080x1920)</label>
-    <label><input type="checkbox" name="ai"> AI quality boost (slow, needs GPU setup)</label>
-    <label><input type="checkbox" name="faces"> Restore faces (needs AI boost, slower)</label>
-    <button type="submit">Enhance</button>
-  </form>
-
-  <p id="status"></p>
-
-  <script>
-    var form = document.getElementById("form");
-    var status = document.getElementById("status");
-
-    form.onsubmit = function (event) {
-      event.preventDefault();
-      status.textContent = "Uploading...";
-      fetch("/start", { method: "POST", body: new FormData(form) })
-        .then(function (r) { return r.json(); })
-        .then(function (data) { checkJob(data.id); });
-    };
-
-    function checkJob(id) {
-      fetch("/status/" + id)
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          if (data.status === "working") {
-            status.textContent = "Working... please wait";
-            setTimeout(function () { checkJob(id); }, 3000);
-          } else if (data.status === "done") {
-            status.innerHTML = '<a href="/download/' + id + '">Download your video</a>';
-          } else {
-            status.textContent = data.status;
-          }
-        });
-    }
-  </script>
-</body>
-</html>
-"""
 
 
 def process(job_id, input_path, output_path, preset, shorts, use_ai, faces):
+    job = jobs[job_id]
+
+    def on_progress(message, percent):
+        job["message"] = message
+        job["percent"] = round(percent, 1)
+
     try:
         if use_ai:
-            ai_enhance(input_path, output_path, preset, faces)
-        elif not enhance(input_path, output_path, preset, shorts):
-            raise RuntimeError("ffmpeg failed")
-        jobs[job_id] = "done"
+            ai_enhance(input_path, output_path, preset, faces, on_progress)
+        else:
+            on_progress("Fixing lighting and quality", 0)
+            enhance(input_path, output_path, preset, shorts,
+                    lambda percent: on_progress("Fixing lighting and quality", percent))
+        job["status"] = "done"
+        job["percent"] = 100
+        job["message"] = "Finished"
     except Exception as error:
-        jobs[job_id] = "error: " + str(error)
+        job["status"] = "error"
+        job["message"] = str(error)
 
 
 @app.route("/")
 def home():
-    return PAGE
+    return send_from_directory("static", "index.html")
 
 
 @app.route("/start", methods=["POST"])
@@ -115,7 +61,7 @@ def start():
     output_path = os.path.join(FOLDER, job_id + "_out.mp4")
     video.save(input_path)
 
-    jobs[job_id] = "working"
+    jobs[job_id] = {"status": "working", "percent": 0, "message": "Starting..."}
     # AI mode always makes vertical 1080x1920, so "shorts" only matters without AI
     thread = threading.Thread(target=process, args=(
         job_id, input_path, output_path, preset,
@@ -127,14 +73,23 @@ def start():
 
 @app.route("/status/<job_id>")
 def status(job_id):
-    return jsonify(status=jobs.get(job_id, "error: unknown job"))
+    return jsonify(jobs.get(job_id, {"status": "error", "percent": 0, "message": "Unknown job"}))
+
+
+@app.route("/result/<job_id>")
+def result(job_id):
+    """The finished video, for the preview player."""
+    if jobs.get(job_id, {}).get("status") != "done":
+        return "Not ready", 404
+    return send_from_directory(FOLDER, job_id + "_out.mp4")
 
 
 @app.route("/download/<job_id>")
 def download(job_id):
-    if jobs.get(job_id) != "done":
+    if jobs.get(job_id, {}).get("status") != "done":
         return "Not ready", 404
-    return send_from_directory(FOLDER, job_id + "_out.mp4", as_attachment=True)
+    return send_from_directory(FOLDER, job_id + "_out.mp4", as_attachment=True,
+                               download_name="sugaska_enhanced.mp4")
 
 
 if __name__ == "__main__":

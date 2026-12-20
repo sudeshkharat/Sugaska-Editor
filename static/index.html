@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sugaska Editor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <!-- Put your logo at static/logo.png. If it is missing, only the name shows. -->
+    <img id="logo" src="/static/logo.png" alt="Sugaska logo" onerror="this.style.display='none'">
+    <div>
+      <h1>Sugaska Editor</h1>
+      <p>Fix lighting and quality of your Shorts videos</p>
+    </div>
+  </header>
+
+  <main>
+    <form id="form" class="card">
+      <label class="drop" for="video">
+        <span id="fileName">Click to choose a video</span>
+        <small>MP4, MOV and more</small>
+      </label>
+      <input type="file" id="video" name="video" accept="video/*" required>
+
+      <label class="field">Fix type
+        <select name="preset">
+          <option value="normal">Normal - light cleanup</option>
+          <option value="dark">Dark video - brighter, less noise</option>
+          <option value="bright">Too bright - tone it down</option>
+          <option value="sharp">Blurry - sharpen</option>
+        </select>
+      </label>
+
+      <label class="check"><input type="checkbox" name="shorts" checked>
+        Make vertical for Shorts (1080x1920)</label>
+      <label class="check"><input type="checkbox" name="ai" id="ai">
+        AI quality boost <small>slow, always vertical 1080x1920</small></label>
+      <label class="check"><input type="checkbox" name="faces" id="faces">
+        Restore faces <small>slower, needs AI boost</small></label>
+
+      <button type="submit" id="go">Enhance video</button>
+    </form>
+
+    <section id="progressBox" class="card" hidden>
+      <div id="message">Starting...</div>
+      <div class="bar"><div id="fill"></div></div>
+      <div class="row">
+        <span id="percent">0%</span>
+        <span id="time"></span>
+      </div>
+    </section>
+
+    <section id="resultBox" class="card" hidden>
+      <h2>Your video is ready</h2>
+      <video id="player" controls></video>
+      <a id="downloadLink" class="button" href="#">Download video</a>
+      <button type="button" id="again" class="plain">Enhance another video</button>
+    </section>
+
+    <section id="errorBox" class="card error" hidden>
+      <strong>Something went wrong</strong>
+      <p id="errorText"></p>
+      <button type="button" id="retry" class="plain">Try again</button>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

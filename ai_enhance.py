@@ -4,7 +4,8 @@ AI enhancement (Remini-style) for Sugaska Editor.
 Steps:
   1. Cut the video into frames (small size, lighting fixed with ffmpeg)
   2. Make every frame sharper/bigger with Real-ESRGAN (uses the GPU)
-  3. Join the frames back into a video and add the original audio
+  3. (optional) Fix blurry faces with GFPGAN
+  4. Join the frames back into a video and add the original audio
 
 Usage:
     python ai_enhance.py input.mp4 output.mp4 --preset dark
@@ -17,8 +18,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
-from enhance import PRESETS
+from enhance import PRESETS, get_duration, run_ffmpeg
 
 # Where the Real-ESRGAN program lives (see README for download steps)
 REALESRGAN = os.path.join("tools", "realesrgan", "realesrgan-ncnn-vulkan")
@@ -38,49 +40,86 @@ def get_fps(video):
     return result.stdout.strip() or "30"
 
 
-def run(command):
+def make_stage(on_progress, message, start, end):
+    """
+    Returns a function report(percent). It tells on_progress(message, overall)
+    where overall is somewhere between start and end (the stage's share of the job).
+    """
+    def report(percent):
+        if on_progress:
+            on_progress(message, start + (end - start) * percent / 100)
+    report(0)
+    return report
+
+
+def run_realesrgan(frames, better, log_path, report):
+    """Run Real-ESRGAN and report progress by counting the finished frames."""
+    total = len([f for f in os.listdir(frames) if f.endswith(".jpg")])
+    command = [REALESRGAN, "-i", frames, "-o", better,
+               "-n", "realesr-animevideov3", "-s", "2", "-f", "jpg"]
     print("Running:", " ".join(command))
-    if subprocess.run(command).returncode != 0:
-        raise RuntimeError("Command failed: " + command[0])
+    with open(log_path, "w") as log:
+        process = subprocess.Popen(command, stdout=log, stderr=log)
+        while process.poll() is None:
+            done = len([f for f in os.listdir(better) if f.endswith(".jpg")])
+            report(done / max(total, 1) * 100)
+            time.sleep(1)
+    if process.returncode != 0:
+        with open(log_path) as log:
+            details = log.read()[-300:]
+        raise RuntimeError("Real-ESRGAN failed. Check your graphics driver. " + details)
+    report(100)
 
 
-def ai_enhance(input_path, output_path, preset="normal", faces=False):
+def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progress=None):
+    """on_progress(message, percent) is called while it works."""
     if not os.path.exists(REALESRGAN):
         raise RuntimeError("Real-ESRGAN not found at " + REALESRGAN +
                            ". Follow the steps in README.md first.")
+
+    # Share of the whole job for each step (in percent)
+    if faces:
+        steps = [(0, 8), (8, 50), (50, 92), (92, 100)]
+    else:
+        steps = [(0, 8), (8, 92), (92, 92), (92, 100)]
+    total_steps = 4 if faces else 3
 
     work = tempfile.mkdtemp()
     frames = os.path.join(work, "frames")
     better = os.path.join(work, "better")
     face_fixed = os.path.join(work, "faces")
-    os.makedirs(frames)
-    os.makedirs(better)
-    os.makedirs(face_fixed)
+    for folder in (frames, better, face_fixed):
+        os.makedirs(folder)
 
     try:
+        duration = get_duration(input_path)
+
         # 1. video -> small frames, with the lighting preset applied
+        report = make_stage(on_progress, "Step 1 of %d: cutting video into frames" % total_steps, *steps[0])
         small_filters = SMALL_SIZE + "," + ",".join(PRESETS[preset])
-        run(["ffmpeg", "-y", "-i", input_path, "-vf", small_filters,
-             "-qscale:v", "2", os.path.join(frames, "%06d.jpg")])
+        run_ffmpeg(["ffmpeg", "-y", "-i", input_path, "-vf", small_filters,
+                    "-qscale:v", "2", os.path.join(frames, "%06d.jpg")], duration, report)
 
         # 2. AI makes each frame 2x bigger and cleaner
-        run([REALESRGAN, "-i", frames, "-o", better,
-             "-n", "realesr-animevideov3", "-s", "2", "-f", "jpg"])
+        report = make_stage(on_progress, "Step 2 of %d: AI quality boost (slowest part)" % total_steps, *steps[1])
+        run_realesrgan(frames, better, os.path.join(work, "realesrgan.log"), report)
 
-        # 2b. optional: make blurry faces clear with GFPGAN
+        # 3. optional: make blurry faces clear with GFPGAN
         final_frames = better
         if faces:
             from face_restore import restore_faces
-            restore_faces(better, face_fixed)
+            report = make_stage(on_progress, "Step 3 of 4: restoring faces", *steps[2])
+            restore_faces(better, face_fixed, report)
             final_frames = face_fixed
 
-        # 3. frames -> video, take the audio from the original (if it has any)
-        run(["ffmpeg", "-y", "-framerate", get_fps(input_path),
-             "-i", os.path.join(final_frames, "%06d.jpg"),
-             "-i", input_path,
-             "-map", "0:v", "-map", "1:a?",
-             "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
-             "-c:a", "copy", "-shortest", output_path])
+        # 4. frames -> video, take the audio from the original (if it has any)
+        report = make_stage(on_progress, "Step %d of %d: building the final video" % (total_steps, total_steps), *steps[3])
+        run_ffmpeg(["ffmpeg", "-y", "-framerate", get_fps(input_path),
+                    "-i", os.path.join(final_frames, "%06d.jpg"),
+                    "-i", input_path,
+                    "-map", "0:v", "-map", "1:a?",
+                    "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
+                    "-c:a", "copy", "-shortest", output_path], duration, report)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -94,7 +133,8 @@ def main():
                         help="also restore faces with GFPGAN (slower)")
     args = parser.parse_args()
     try:
-        ai_enhance(args.input, args.output, args.preset, args.faces)
+        ai_enhance(args.input, args.output, args.preset, args.faces,
+                   lambda message, percent: print("%3d%%  %s" % (percent, message)))
     except RuntimeError as error:
         print("Error:", error)
         sys.exit(1)

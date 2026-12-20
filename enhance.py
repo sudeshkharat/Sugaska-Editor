@@ -10,6 +10,7 @@ Usage:
 """
 
 import argparse
+import re
 import subprocess
 import sys
 
@@ -54,8 +55,45 @@ def build_filters(preset, shorts):
     return ",".join(filters)
 
 
-def enhance(input_path, output_path, preset="normal", shorts=False):
-    """Fix lighting/sharpness with ffmpeg. Returns True if it worked."""
+def get_duration(video):
+    """Length of the video in seconds (0 if unknown)."""
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", video],
+        capture_output=True, text=True)
+    try:
+        return float(result.stdout.strip())
+    except ValueError:
+        return 0
+
+
+def run_ffmpeg(command, duration=0, on_progress=None):
+    """
+    Run an ffmpeg command. While it runs, call on_progress(percent) (0-100).
+    Raises RuntimeError if ffmpeg fails.
+    """
+    command = command[:1] + ["-progress", "pipe:1", "-nostats", "-loglevel", "error"] + command[1:]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True)
+    error_lines = []
+    for line in process.stdout:
+        line = line.strip()
+        if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
+            try:
+                seconds = int(line.split("=")[1]) / 1000000   # value is in microseconds
+            except ValueError:
+                continue    # ffmpeg says N/A at the very start
+            if duration and on_progress:
+                on_progress(min(seconds / duration * 100, 100))
+        elif not re.match(r"^[a-z_0-9]+=", line):
+            error_lines.append(line)    # not a progress line, so it is an error message
+    process.wait()
+    if process.returncode != 0:
+        raise RuntimeError("ffmpeg failed: " + " ".join(error_lines[-3:]))
+
+
+def enhance(input_path, output_path, preset="normal", shorts=False, on_progress=None):
+    """Fix lighting/sharpness with ffmpeg. Raises RuntimeError if it fails."""
     command = [
         "ffmpeg", "-y",
         "-i", input_path,
@@ -64,8 +102,7 @@ def enhance(input_path, output_path, preset="normal", shorts=False):
         "-c:a", "copy",          # keep the original audio
         output_path,
     ]
-    print("Running:", " ".join(command))
-    return subprocess.run(command).returncode == 0
+    run_ffmpeg(command, get_duration(input_path), on_progress)
 
 
 def main():
@@ -78,10 +115,13 @@ def main():
                         help="resize/crop to vertical 1080x1920")
     args = parser.parse_args()
 
-    if not enhance(args.input, args.output, args.preset, args.shorts):
-        print("Something went wrong. Is ffmpeg installed?")
+    try:
+        enhance(args.input, args.output, args.preset, args.shorts,
+                lambda percent: print("\r%3d%%" % percent, end=""))
+    except RuntimeError as error:
+        print("\nError:", error)
         sys.exit(1)
-    print("Done! Saved to", args.output)
+    print("\nDone! Saved to", args.output)
 
 
 if __name__ == "__main__":

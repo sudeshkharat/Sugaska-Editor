@@ -10,7 +10,7 @@ import os
 MODEL_URL = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
 
 
-def restore_faces(frames_folder, output_folder):
+def restore_faces(frames_folder, output_folder, on_progress=None):
     """Read every .jpg in frames_folder, fix the faces, save to output_folder."""
     # Imported here so the rest of the app works without torch installed
     import cv2
@@ -38,5 +38,5 @@ def restore_faces(frames_folder, output_folder):
             frame, has_aligned=False, only_center_face=False,
             paste_back=True, weight=0.5)
         cv2.imwrite(os.path.join(output_folder, name), fixed)
-        if number % 20 == 0:
-            print("Faces: %d / %d frames" % (number, len(names)))
+        if on_progress:
+            on_progress(number / len(names) * 100)

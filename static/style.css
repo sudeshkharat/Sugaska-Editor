@@ -1,0 +1,98 @@
+body {
+  margin: 0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #0f1117;
+  color: #e8eaf0;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 28px;
+  background: #171a23;
+  border-bottom: 1px solid #262b38;
+}
+header img { height: 52px; }
+header h1 { margin: 0; font-size: 22px; }
+header p { margin: 2px 0 0; color: #9aa3b5; font-size: 14px; }
+
+main { max-width: 520px; margin: 28px auto; padding: 0 16px; }
+
+.card {
+  background: #171a23;
+  border: 1px solid #262b38;
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 18px;
+}
+
+.drop {
+  display: block;
+  text-align: center;
+  border: 2px dashed #3a4156;
+  border-radius: 12px;
+  padding: 28px 12px;
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+.drop:hover { border-color: #ff8a3d; }
+.drop span { display: block; font-size: 16px; }
+.drop small { color: #9aa3b5; }
+#video { display: none; }
+
+.field { display: block; margin-bottom: 14px; color: #9aa3b5; font-size: 14px; }
+select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  font-size: 15px;
+  background: #0f1117;
+  color: #e8eaf0;
+  border: 1px solid #3a4156;
+  border-radius: 8px;
+}
+
+.check { display: block; margin: 10px 0; font-size: 15px; }
+.check small { color: #9aa3b5; }
+
+button, .button {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 18px;
+  padding: 13px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  color: white;
+  background: linear-gradient(90deg, #ff8a3d, #ff4d6d);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.plain {
+  background: none;
+  border: 1px solid #3a4156;
+  color: #e8eaf0;
+  font-weight: normal;
+}
+
+#message { margin-bottom: 12px; font-size: 15px; }
+.bar { height: 14px; background: #0f1117; border-radius: 7px; overflow: hidden; }
+#fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff8a3d, #ff4d6d);
+  transition: width 0.4s;
+}
+.row { display: flex; justify-content: space-between; margin-top: 10px; color: #9aa3b5; font-size: 14px; }
+
+h2 { margin-top: 0; font-size: 18px; }
+video { width: 100%; max-height: 480px; background: black; border-radius: 10px; }
+
+.error { border-color: #7a2c3a; }
+.error p { color: #ff9aa9; word-break: break-word; }
