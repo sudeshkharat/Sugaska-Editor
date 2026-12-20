@@ -46,6 +46,28 @@ SHORTS_FILTER = (
 )
 
 
+def build_filters(preset, shorts):
+    """Return the ffmpeg filter text for a preset."""
+    filters = list(PRESETS[preset])
+    if shorts:
+        filters.insert(0, SHORTS_FILTER)
+    return ",".join(filters)
+
+
+def enhance(input_path, output_path, preset="normal", shorts=False):
+    """Fix lighting/sharpness with ffmpeg. Returns True if it worked."""
+    command = [
+        "ffmpeg", "-y",
+        "-i", input_path,
+        "-vf", build_filters(preset, shorts),
+        "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+        "-c:a", "copy",          # keep the original audio
+        output_path,
+    ]
+    print("Running:", " ".join(command))
+    return subprocess.run(command).returncode == 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Enhance a video for YouTube Shorts")
     parser.add_argument("input", help="input video file")
@@ -56,22 +78,7 @@ def main():
                         help="resize/crop to vertical 1080x1920")
     args = parser.parse_args()
 
-    filters = list(PRESETS[args.preset])
-    if args.shorts:
-        filters.insert(0, SHORTS_FILTER)
-
-    command = [
-        "ffmpeg", "-y",
-        "-i", args.input,
-        "-vf", ",".join(filters),
-        "-c:v", "libx264", "-crf", "18", "-preset", "medium",
-        "-c:a", "copy",          # keep the original audio
-        args.output,
-    ]
-
-    print("Running:", " ".join(command))
-    result = subprocess.run(command)
-    if result.returncode != 0:
+    if not enhance(args.input, args.output, args.preset, args.shorts):
         print("Something went wrong. Is ffmpeg installed?")
         sys.exit(1)
     print("Done! Saved to", args.output)
