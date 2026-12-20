@@ -20,12 +20,28 @@ import sys
 import tempfile
 import time
 
-from enhance import PRESETS, get_duration, run_ffmpeg
+from enhance import LOOKS, PRESETS, audio_args, get_duration, run_ffmpeg
 
 # Where the Real-ESRGAN program lives (see README for download steps)
 REALESRGAN = os.path.join("tools", "realesrgan", "realesrgan-ncnn-vulkan")
 if sys.platform.startswith("win"):
     REALESRGAN += ".exe"
+
+# Which Real-ESRGAN model to use: (model name, scale). Change a line here to try another model.
+# Video uses a fast model (a video has hundreds of frames). Photos use the
+# slower model made for real photos.
+MODELS = {
+    "video": {
+        "food": ("realesr-animevideov3", 2),
+        "people": ("realesr-animevideov3", 2),
+        "other": ("realesr-animevideov3", 2),
+    },
+    "photo": {
+        "food": ("realesrgan-x4plus", 4),
+        "people": ("realesrgan-x4plus", 4),
+        "other": ("realesrgan-x4plus", 4),
+    },
+}
 
 # Frames are made 540x960, then the AI makes them 2x bigger = 1080x1920
 SMALL_SIZE = "scale=540:960:force_original_aspect_ratio=increase,crop=540:960"
@@ -52,11 +68,11 @@ def make_stage(on_progress, message, start, end):
     return report
 
 
-def run_realesrgan(frames, better, log_path, report):
+def run_realesrgan(frames, better, log_path, report, model="realesr-animevideov3", scale=2):
     """Run Real-ESRGAN and report progress by counting the finished frames."""
     total = len([f for f in os.listdir(frames) if f.endswith(".jpg")])
     command = [REALESRGAN, "-i", frames, "-o", better,
-               "-n", "realesr-animevideov3", "-s", "2", "-f", "jpg"]
+               "-n", model, "-s", str(scale), "-f", "jpg"]
     print("Running:", " ".join(command))
     with open(log_path, "w") as log:
         process = subprocess.Popen(command, stdout=log, stderr=log)
@@ -71,7 +87,8 @@ def run_realesrgan(frames, better, log_path, report):
     report(100)
 
 
-def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progress=None):
+def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progress=None,
+               look="other", loudness=True):
     """on_progress(message, percent) is called while it works."""
     if not os.path.exists(REALESRGAN):
         raise RuntimeError("Real-ESRGAN not found at " + REALESRGAN +
@@ -96,13 +113,14 @@ def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progres
 
         # 1. video -> small frames, with the lighting preset applied
         report = make_stage(on_progress, "Step 1 of %d: cutting video into frames" % total_steps, *steps[0])
-        small_filters = SMALL_SIZE + "," + ",".join(PRESETS[preset])
+        small_filters = ",".join([SMALL_SIZE] + PRESETS[preset] + LOOKS[look])
         run_ffmpeg(["ffmpeg", "-y", "-i", input_path, "-vf", small_filters,
                     "-qscale:v", "2", os.path.join(frames, "%06d.jpg")], duration, report)
 
         # 2. AI makes each frame 2x bigger and cleaner
         report = make_stage(on_progress, "Step 2 of %d: AI quality boost (slowest part)" % total_steps, *steps[1])
-        run_realesrgan(frames, better, os.path.join(work, "realesrgan.log"), report)
+        model, scale = MODELS["video"][look]
+        run_realesrgan(frames, better, os.path.join(work, "realesrgan.log"), report, model, scale)
 
         # 3. optional: make blurry faces clear with GFPGAN
         final_frames = better
@@ -119,7 +137,8 @@ def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progres
                     "-i", input_path,
                     "-map", "0:v", "-map", "1:a?",
                     "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
-                    "-c:a", "copy", "-shortest", output_path], duration, report)
+                    "-movflags", "+faststart", "-shortest"] + audio_args(loudness) + [output_path],
+                   duration, report)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -131,10 +150,15 @@ def main():
     parser.add_argument("--preset", choices=PRESETS.keys(), default="normal")
     parser.add_argument("--faces", action="store_true",
                         help="also restore faces with GFPGAN (slower)")
+    parser.add_argument("--look", choices=LOOKS.keys(), default="other",
+                        help="what is in the video: food, people or other")
+    parser.add_argument("--no-loudness", action="store_true",
+                        help="keep the original audio volume")
     args = parser.parse_args()
     try:
         ai_enhance(args.input, args.output, args.preset, args.faces,
-                   lambda message, percent: print("%3d%%  %s" % (percent, message)))
+                   lambda message, percent: print("%3d%%  %s" % (percent, message)),
+                   args.look, not args.no_loudness)
     except RuntimeError as error:
         print("Error:", error)
         sys.exit(1)

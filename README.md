@@ -40,15 +40,35 @@ Web page (easiest):
 
     python app.py
 
-Then open http://localhost:5000 in your browser.
+Then open http://localhost:5000 in your browser. Choose **Video** or **Photo**,
+pick what is in it, and click Enhance. When it finishes you see before/after:
+videos play side by side, photos can be switched or shown side by side. For a
+photo you can also add your Remini result to compare it with ours (it stays on
+your computer).
+
+**What is in it?**
+- **Food**: richer, warmer colours and brighter shadows.
+- **People**: gentle colours that keep skin natural. The AI boost and face
+  restore are switched on for you.
+- **Other**: no colour change.
+
+**Even out the sound** (videos) makes the volume match YouTube (-14 LUFS).
 
 Command line:
 
-    python enhance.py in.mp4 out.mp4 --preset dark --shorts      # fast, no AI
-    python ai_enhance.py in.mp4 out.mp4 --preset dark            # AI boost, slow
-    python ai_enhance.py in.mp4 out.mp4 --preset dark --faces    # AI boost + faces, slowest
+    python enhance.py in.mp4 out.mp4 --look food --shorts          # fast, no AI
+    python ai_enhance.py in.mp4 out.mp4 --look food                # AI boost, slow
+    python ai_enhance.py in.mp4 out.mp4 --look people --faces      # AI + faces
+    python photo_enhance.py photo.jpg better.jpg --look people --faces
 
-Presets: `normal`, `dark`, `bright`, `sharp`.
+Extra fixes (`--preset`): `none`, `normal`, `dark`, `bright`, `sharp`.
+Add `--no-loudness` to keep the original volume.
+
+## Which AI model is used
+
+See the `MODELS` table at the top of `ai_enhance.py`. Videos use
+`realesr-animevideov3` (fast). Photos use `realesrgan-x4plus` (made for real
+photos). Change a line there to try another model from `tools/realesrgan/models`.
 
 ## Your logo
 
@@ -57,6 +77,7 @@ at the top of the web page. If the file is missing, only the name is shown.
 
 ## Notes
 
+- Photos: the longest side is made at most 1024 first, then the AI makes it 4x bigger (up to 4096).
 - The AI boost cuts the video into 540x960 frames, makes each one 2x bigger
   with Real-ESRGAN, and joins them back. Output is always 1080x1920.
 - It is slow: a 30 second video has about 900 frames, so expect many minutes.

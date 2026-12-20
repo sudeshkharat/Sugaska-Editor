@@ -16,6 +16,8 @@ import sys
 
 # Each preset is a list of ffmpeg filters (joined with commas later).
 PRESETS = {
+    # No extra fix (only the "look" is applied)
+    "none": [],
     # Normal video, just a little cleanup
     "normal": [
         "eq=contrast=1.05:saturation=1.1",
@@ -40,6 +42,29 @@ PRESETS = {
     ],
 }
 
+# A "look" is the colour style, chosen by what is in the video
+LOOKS = {
+    "food": [
+        "curves=all='0/0.04 0.25/0.27 0.75/0.82 1/1'",       # lift dark parts, add contrast
+        "colorbalance=rm=0.04:bm=-0.04:rh=0.03:bh=-0.03",    # warmer colours
+        "eq=contrast=1.06:saturation=1.3",                   # richer colours
+        "unsharp=5:5:0.6",
+    ],
+    "people": [
+        "eq=contrast=1.04:saturation=1.08:brightness=0.02",  # gentle, keeps skin natural
+        "colorbalance=rm=0.02:bm=-0.02",
+    ],
+    "other": [],
+}
+
+
+def audio_args(loudness):
+    """ffmpeg audio options. Loudness fix makes the volume match YouTube (-14 LUFS)."""
+    if loudness:
+        return ["-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k"]
+    return ["-c:a", "copy"]
+
+
 # Shorts are vertical: 1080 wide x 1920 tall
 SHORTS_FILTER = (
     "scale=1080:1920:force_original_aspect_ratio=increase,"
@@ -47,9 +72,9 @@ SHORTS_FILTER = (
 )
 
 
-def build_filters(preset, shorts):
-    """Return the ffmpeg filter text for a preset."""
-    filters = list(PRESETS[preset])
+def build_filters(preset, shorts, look="other"):
+    """Return the ffmpeg filter text for a fix type + look."""
+    filters = list(PRESETS[preset]) + LOOKS[look]
     if shorts:
         filters.insert(0, SHORTS_FILTER)
     return ",".join(filters)
@@ -92,16 +117,16 @@ def run_ffmpeg(command, duration=0, on_progress=None):
         raise RuntimeError("ffmpeg failed: " + " ".join(error_lines[-3:]))
 
 
-def enhance(input_path, output_path, preset="normal", shorts=False, on_progress=None):
+def enhance(input_path, output_path, preset="normal", shorts=False, on_progress=None,
+            look="other", loudness=True):
     """Fix lighting/sharpness with ffmpeg. Raises RuntimeError if it fails."""
     command = [
         "ffmpeg", "-y",
         "-i", input_path,
-        "-vf", build_filters(preset, shorts),
+        "-vf", build_filters(preset, shorts, look),
         "-c:v", "libx264", "-crf", "18", "-preset", "medium",
-        "-c:a", "copy",          # keep the original audio
-        output_path,
-    ]
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+    ] + audio_args(loudness) + [output_path]
     run_ffmpeg(command, get_duration(input_path), on_progress)
 
 
@@ -113,11 +138,16 @@ def main():
                         help="which kind of fix to apply")
     parser.add_argument("--shorts", action="store_true",
                         help="resize/crop to vertical 1080x1920")
+    parser.add_argument("--look", choices=LOOKS.keys(), default="other",
+                        help="what is in the video: food, people or other")
+    parser.add_argument("--no-loudness", action="store_true",
+                        help="keep the original audio volume")
     args = parser.parse_args()
 
     try:
         enhance(args.input, args.output, args.preset, args.shorts,
-                lambda percent: print("\r%3d%%" % percent, end=""))
+                lambda percent: print("\r%3d%%" % percent, end=""),
+                args.look, not args.no_loudness)
     except RuntimeError as error:
         print("\nError:", error)
         sys.exit(1)

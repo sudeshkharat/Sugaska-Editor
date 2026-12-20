@@ -96,3 +96,36 @@ video { width: 100%; max-height: 480px; background: black; border-radius: 10px; 
 
 .error { border-color: #7a2c3a; }
 .error p { color: #ff9aa9; word-break: break-word; }
+
+/* ---------- video / photo switch ---------- */
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tabs button {
+  margin: 0;
+  padding: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  background: #171a23;
+  color: #9aa3b5;
+  border: 1px solid #262b38;
+}
+.tabs button.active { color: white; border-color: #ff8a3d; background: #20242f; }
+.tabs button:disabled { opacity: 0.4; }
+.tabs.small { margin-bottom: 10px; }
+.tabs.small button { font-size: 13px; padding: 8px; }
+
+/* video-only options are hidden in photo mode */
+form[data-mode="photo"] .only-video { display: none; }
+
+/* ---------- results ---------- */
+body.wide main { max-width: 980px; }
+figure { margin: 0; }
+figcaption { margin-bottom: 6px; color: #9aa3b5; font-size: 14px; text-align: center; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair video { max-height: 640px; }
+
+#photoGrid figure { display: none; }
+#photoGrid figure.shown { display: block; }
+#photoGrid.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+#photoGrid img { width: 100%; max-height: 720px; object-fit: contain; background: black; border-radius: 10px; }
+.field small { display: block; margin-top: 4px; }
+input[type="file"]#reminiFile { margin-top: 8px; }

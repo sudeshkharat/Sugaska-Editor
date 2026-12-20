@@ -12,35 +12,52 @@
     <img id="logo" src="/static/logo.png" alt="Sugaska logo" onerror="this.style.display='none'">
     <div>
       <h1>Sugaska Editor</h1>
-      <p>Fix lighting and quality of your Shorts videos</p>
+      <p>Make your photos and Shorts look better</p>
     </div>
   </header>
 
   <main>
-    <form id="form" class="card">
+    <div class="tabs" id="modeTabs">
+      <button type="button" class="active" data-mode="video">Video</button>
+      <button type="button" data-mode="photo">Photo</button>
+    </div>
+
+    <form id="form" class="card" data-mode="video">
+      <input type="hidden" name="mode" id="mode" value="video">
+
       <label class="drop" for="video">
         <span id="fileName">Click to choose a video</span>
-        <small>MP4, MOV and more</small>
+        <small id="fileHint">MP4, MOV and more</small>
       </label>
       <input type="file" id="video" name="video" accept="video/*" required>
 
-      <label class="field">Fix type
+      <label class="field">What is in it?
+        <select name="look" id="look">
+          <option value="food">Food - rich warm colours</option>
+          <option value="people">People - natural skin, face fix</option>
+          <option value="other" selected>Other</option>
+        </select>
+      </label>
+
+      <label class="field">Extra fix
         <select name="preset">
-          <option value="normal">Normal - light cleanup</option>
-          <option value="dark">Dark video - brighter, less noise</option>
+          <option value="none">None</option>
+          <option value="dark">Dark - brighter, less noise</option>
           <option value="bright">Too bright - tone it down</option>
           <option value="sharp">Blurry - sharpen</option>
         </select>
       </label>
 
-      <label class="check"><input type="checkbox" name="shorts" checked>
+      <label class="check only-video"><input type="checkbox" name="shorts" checked>
         Make vertical for Shorts (1080x1920)</label>
+      <label class="check only-video"><input type="checkbox" name="loudness" checked>
+        Even out the sound <small>same volume level as YouTube</small></label>
       <label class="check"><input type="checkbox" name="ai" id="ai">
-        AI quality boost <small>slow, always vertical 1080x1920</small></label>
+        AI quality boost <small id="aiHint">slow, always vertical 1080x1920</small></label>
       <label class="check"><input type="checkbox" name="faces" id="faces">
         Restore faces <small>slower, needs AI boost</small></label>
 
-      <button type="submit" id="go">Enhance video</button>
+      <button type="submit" id="go">Enhance</button>
     </form>
 
     <section id="progressBox" class="card" hidden>
@@ -53,10 +70,37 @@
     </section>
 
     <section id="resultBox" class="card" hidden>
-      <h2>Your video is ready</h2>
-      <video id="player" controls></video>
-      <a id="downloadLink" class="button" href="#">Download video</a>
-      <button type="button" id="again" class="plain">Enhance another video</button>
+      <h2>Your result is ready</h2>
+
+      <!-- video: original and enhanced side by side, played together -->
+      <div id="videoCompare" hidden>
+        <div class="pair">
+          <figure><figcaption>Original</figcaption><video id="vOrig" muted playsinline></video></figure>
+          <figure><figcaption>Enhanced</figcaption><video id="vNew" controls playsinline></video></figure>
+        </div>
+      </div>
+
+      <!-- photo: switch between pictures or see them side by side -->
+      <div id="photoCompare" hidden>
+        <div class="tabs small" id="photoTabs">
+          <button type="button" data-show="orig">Original</button>
+          <button type="button" data-show="new" class="active">Sugaska</button>
+          <button type="button" data-show="remini" id="reminiTab" disabled>Remini</button>
+          <button type="button" id="gridToggle">Side by side</button>
+        </div>
+        <div id="photoGrid">
+          <figure data-pic="orig"><figcaption>Original</figcaption><img id="pOrig"></figure>
+          <figure data-pic="new"><figcaption>Sugaska</figcaption><img id="pNew"></figure>
+          <figure data-pic="remini" hidden><figcaption>Remini</figcaption><img id="pRemini"></figure>
+        </div>
+        <label class="field">Compare with another photo (for example from Remini)
+          <input type="file" id="reminiFile" accept="image/*">
+          <small>Stays on your computer, it is not uploaded.</small>
+        </label>
+      </div>
+
+      <a id="downloadLink" class="button" href="#">Download</a>
+      <button type="button" id="again" class="plain">Enhance another one</button>
     </section>
 
     <section id="errorBox" class="card error" hidden>
