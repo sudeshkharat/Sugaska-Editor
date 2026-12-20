@@ -2,6 +2,33 @@
 
 Fix lighting and quality of videos for YouTube Shorts (like Remini, but for video).
 
+## Quick start (every time you want to use it)
+
+Open PowerShell and run these one by one:
+
+    cd E:\SUGASKA\Sugaska-Editor\Sugaska-Editor
+    .\venv\Scripts\Activate.ps1
+    python app.py
+
+Then open http://localhost:5000 in your browser. Stop the app with `Ctrl+C`.
+
+- The prompt must start with `(venv)` after the second line. If it says something
+  else (like `(tfbase)`), run `deactivate` and then the second line again.
+- If it says "running scripts is disabled", run this once:
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+- If you get "WinError 2", ffmpeg is not found in this window. Run this, then
+  `python app.py` again (use your own ffmpeg folder):
+  `$env:Path += ";C:\ffmpeg\ffmpeg-2026-12-17-git-56e11dfd4e-essentials_build\bin"`
+- To get the newest version of the app first: `git pull`
+
+### First time only
+
+    py -m venv venv
+    .\venv\Scripts\Activate.ps1
+    python -m pip install -r requirements.txt
+
+(then follow the setup steps below for ffmpeg and Real-ESRGAN)
+
 ## Setup (Windows laptop with RTX 3050)
 
 1. Install Python from python.org (tick "Add Python to PATH").
