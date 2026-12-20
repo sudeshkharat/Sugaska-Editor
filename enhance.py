@@ -91,7 +91,7 @@ def build_filters(preset, shorts, look="other", skin="off"):
     filters = list(PRESETS[preset]) + look_filters(look, skin)
     if shorts:
         filters.insert(0, SHORTS_FILTER)
-    return ",".join(filters)
+    return ",".join(filters) or "null"    # "null" = do nothing (ffmpeg needs something)
 
 
 def get_duration(video):
