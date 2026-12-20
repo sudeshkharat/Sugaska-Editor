@@ -52,6 +52,13 @@ your computer).
   restore are switched on for you.
 - **Other**: no colour change.
 
+**Auto lighting** measures the video or photo and makes it a little brighter or
+darker so the average brightness is about right. A clip that is already fine is
+left alone. It never pushes very hard (that would add noise).
+
+**Skin brightness** (Off / Slight / More) lifts skin tones. It works on the whole
+picture, not only faces. The Food look leaves skin colours alone on purpose.
+
 **Even out the sound** (videos) makes the volume match YouTube (-14 LUFS).
 
 Command line:
@@ -62,7 +69,8 @@ Command line:
     python photo_enhance.py photo.jpg better.jpg --look people --faces
 
 Extra fixes (`--preset`): `none`, `normal`, `dark`, `bright`, `sharp`.
-Add `--no-loudness` to keep the original volume.
+Add `--no-loudness` to keep the original volume, `--auto` for auto lighting,
+`--skin slight` (or `more`) for brighter skin.
 
 ## Which AI model is used
 

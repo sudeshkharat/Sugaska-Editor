@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 
-from enhance import LOOKS, PRESETS, SKIN, audio_args, get_duration, look_filters, run_ffmpeg
+from enhance import LOOKS, PRESETS, SKIN, audio_args, auto_exposure, get_duration, look_filters, run_ffmpeg
 
 # Where the Real-ESRGAN program lives (see README for download steps)
 REALESRGAN = os.path.join("tools", "realesrgan", "realesrgan-ncnn-vulkan")
@@ -88,7 +88,7 @@ def run_realesrgan(frames, better, log_path, report, model="realesr-animevideov3
 
 
 def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progress=None,
-               look="other", loudness=True, skin="off"):
+               look="other", loudness=True, skin="off", auto=False):
     """on_progress(message, percent) is called while it works."""
     if not os.path.exists(REALESRGAN):
         raise RuntimeError("Real-ESRGAN not found at " + REALESRGAN +
@@ -110,10 +110,11 @@ def ai_enhance(input_path, output_path, preset="normal", faces=False, on_progres
 
     try:
         duration = get_duration(input_path)
+        extra = auto_exposure(input_path) if auto else []
 
         # 1. video -> small frames, with the lighting preset applied
         report = make_stage(on_progress, "Step 1 of %d: cutting video into frames" % total_steps, *steps[0])
-        small_filters = ",".join([SMALL_SIZE] + PRESETS[preset] + look_filters(look, skin))
+        small_filters = ",".join([SMALL_SIZE] + PRESETS[preset] + extra + look_filters(look, skin))
         run_ffmpeg(["ffmpeg", "-y", "-i", input_path, "-vf", small_filters,
                     "-qscale:v", "2", os.path.join(frames, "%06d.jpg")], duration, report)
 
@@ -156,11 +157,13 @@ def main():
                         help="keep the original audio volume")
     parser.add_argument("--skin", choices=SKIN.keys(), default="off",
                         help="make skin tones brighter")
+    parser.add_argument("--auto", action="store_true",
+                        help="auto lighting: measure the video and fix too dark / too bright")
     args = parser.parse_args()
     try:
         ai_enhance(args.input, args.output, args.preset, args.faces,
                    lambda message, percent: print("%3d%%  %s" % (percent, message)),
-                   args.look, not args.no_loudness, args.skin)
+                   args.look, not args.no_loudness, args.skin, args.auto)
     except RuntimeError as error:
         print("Error:", error)
         sys.exit(1)

@@ -10,6 +10,7 @@ Usage:
 """
 
 import argparse
+import math
 import re
 import subprocess
 import sys
@@ -45,9 +46,9 @@ PRESETS = {
 # A "look" is the colour style, chosen by what is in the video
 LOOKS = {
     "food": [
-        "curves=all='0/0.04 0.25/0.27 0.75/0.82 1/1'",       # lift dark parts, add contrast
-        "colorbalance=rm=0.04:bm=-0.04:rh=0.03:bh=-0.03",    # warmer colours
-        "eq=contrast=1.06:saturation=1.3",                   # richer colours
+        "curves=all='0/0.04 0.25/0.30 0.5/0.56 0.75/0.82 1/1'",   # lift dark parts and midtones
+        "huesaturation=saturation=0.45:colors=y+g",               # richer yellow/green food, skin tones left alone
+        "eq=saturation=1.06",
         "unsharp=5:5:0.6",
     ],
     "people": [
@@ -72,6 +73,34 @@ def look_filters(look, skin="off"):
     return LOOKS[look] + SKIN[skin]
 
 
+TARGET_BRIGHTNESS = 112     # the average brightness we aim for (0-255)
+
+
+def auto_exposure(path):
+    """
+    Measure how bright the video/photo is and return a filter list
+    that makes it brighter or darker so it lands near TARGET_BRIGHTNESS.
+    Returns [] if it is already fine (or cannot be measured).
+    """
+    result = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", path,
+         "-vf", "fps=2,scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+         "-f", "null", "-"],
+        capture_output=True, text=True)
+    values = [float(line.split("=")[1]) for line in result.stdout.splitlines()
+              if line.startswith("lavfi.signalstats.YAVG=")]
+    if not values:
+        return []
+    average = sum(values) / len(values)
+    if abs(average - TARGET_BRIGHTNESS) < 15:
+        return []                                   # already fine
+    # gamma that moves the average to the target, but never too extreme
+    gamma = math.log(average / 255) / math.log(TARGET_BRIGHTNESS / 255)
+    gamma = max(0.8, min(1.5, gamma))
+    print("Auto lighting: average brightness %.0f, gamma %.2f" % (average, gamma))
+    return ["eq=gamma=%.2f" % gamma]
+
+
 def audio_args(loudness):
     """ffmpeg audio options. Loudness fix makes the volume match YouTube (-14 LUFS)."""
     if loudness:
@@ -86,9 +115,9 @@ SHORTS_FILTER = (
 )
 
 
-def build_filters(preset, shorts, look="other", skin="off"):
+def build_filters(preset, shorts, look="other", skin="off", extra=()):
     """Return the ffmpeg filter text for a fix type + look."""
-    filters = list(PRESETS[preset]) + look_filters(look, skin)
+    filters = list(PRESETS[preset]) + list(extra) + look_filters(look, skin)
     if shorts:
         filters.insert(0, SHORTS_FILTER)
     return ",".join(filters) or "null"    # "null" = do nothing (ffmpeg needs something)
@@ -132,12 +161,12 @@ def run_ffmpeg(command, duration=0, on_progress=None):
 
 
 def enhance(input_path, output_path, preset="normal", shorts=False, on_progress=None,
-            look="other", loudness=True, skin="off"):
+            look="other", loudness=True, skin="off", auto=False):
     """Fix lighting/sharpness with ffmpeg. Raises RuntimeError if it fails."""
     command = [
         "ffmpeg", "-y",
         "-i", input_path,
-        "-vf", build_filters(preset, shorts, look, skin),
+        "-vf", build_filters(preset, shorts, look, skin, auto_exposure(input_path) if auto else []),
         "-c:v", "libx264", "-crf", "18", "-preset", "medium",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
     ] + audio_args(loudness) + [output_path]
@@ -158,12 +187,14 @@ def main():
                         help="keep the original audio volume")
     parser.add_argument("--skin", choices=SKIN.keys(), default="off",
                         help="make skin tones brighter")
+    parser.add_argument("--auto", action="store_true",
+                        help="auto lighting: measure the video and fix too dark / too bright")
     args = parser.parse_args()
 
     try:
         enhance(args.input, args.output, args.preset, args.shorts,
                 lambda percent: print("\r%3d%%" % percent, end=""),
-                args.look, not args.no_loudness, args.skin)
+                args.look, not args.no_loudness, args.skin, args.auto)
     except RuntimeError as error:
         print("\nError:", error)
         sys.exit(1)

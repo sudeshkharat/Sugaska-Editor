@@ -38,15 +38,15 @@ def process(job_id, kind, input_path, output_path, options):
     try:
         if kind == "photo":
             enhance_photo(input_path, output_path, options["preset"], options["look"],
-                          options["faces"], options["ai"], on_progress, options["skin"])
+                          options["faces"], options["ai"], on_progress, options["skin"], options["auto"])
         elif options["ai"]:
             ai_enhance(input_path, output_path, options["preset"], options["faces"],
-                       on_progress, options["look"], options["loudness"], options["skin"])
+                       on_progress, options["look"], options["loudness"], options["skin"], options["auto"])
         else:
             on_progress("Fixing lighting and quality", 0)
             enhance(input_path, output_path, options["preset"], options["shorts"],
                     lambda percent: on_progress("Fixing lighting and quality", percent),
-                    options["look"], options["loudness"], options["skin"])
+                    options["look"], options["loudness"], options["skin"], options["auto"])
         job["status"] = "done"
         job["percent"] = 100
         job["message"] = "Finished"
@@ -95,6 +95,7 @@ def start():
         "preset": preset,
         "look": look,
         "skin": skin,
+        "auto": "auto" in request.form,
         "ai": "ai" in request.form,
         "faces": "faces" in request.form,
         "shorts": "shorts" in request.form,
