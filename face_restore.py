@@ -12,8 +12,14 @@ MODEL_URL = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGA
 
 def make_restorer():
     # Imported here so the rest of the app works without torch installed
-    import torch
-    from gfpgan import GFPGANer
+    try:
+        import torch
+        from gfpgan import GFPGANer
+    except ImportError as error:
+        raise RuntimeError(
+            "Face restore is not installed (" + str(error) + "). "
+            "Untick 'Restore faces' to continue without it, or follow the "
+            "'Face restoration' steps in README.md to install it.")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if device == "cpu":
