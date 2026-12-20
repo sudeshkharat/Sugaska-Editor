@@ -58,6 +58,20 @@ LOOKS = {
 }
 
 
+# Skin brightness: lifts the red/orange/yellow tones that skin is made of.
+# It works on the whole picture (not only faces), so wood or lips get a bit lighter too.
+SKIN = {
+    "off": [],
+    "slight": ["selectivecolor=reds=0 0 0 -0.15:yellows=0 0 0 -0.12"],
+    "more": ["selectivecolor=reds=0 0 0 -0.35:yellows=0 0 0 -0.28"],
+}
+
+
+def look_filters(look, skin="off"):
+    """Colour filters for a look (food/people/other) plus the skin brightness."""
+    return LOOKS[look] + SKIN[skin]
+
+
 def audio_args(loudness):
     """ffmpeg audio options. Loudness fix makes the volume match YouTube (-14 LUFS)."""
     if loudness:
@@ -72,9 +86,9 @@ SHORTS_FILTER = (
 )
 
 
-def build_filters(preset, shorts, look="other"):
+def build_filters(preset, shorts, look="other", skin="off"):
     """Return the ffmpeg filter text for a fix type + look."""
-    filters = list(PRESETS[preset]) + LOOKS[look]
+    filters = list(PRESETS[preset]) + look_filters(look, skin)
     if shorts:
         filters.insert(0, SHORTS_FILTER)
     return ",".join(filters)
@@ -118,12 +132,12 @@ def run_ffmpeg(command, duration=0, on_progress=None):
 
 
 def enhance(input_path, output_path, preset="normal", shorts=False, on_progress=None,
-            look="other", loudness=True):
+            look="other", loudness=True, skin="off"):
     """Fix lighting/sharpness with ffmpeg. Raises RuntimeError if it fails."""
     command = [
         "ffmpeg", "-y",
         "-i", input_path,
-        "-vf", build_filters(preset, shorts, look),
+        "-vf", build_filters(preset, shorts, look, skin),
         "-c:v", "libx264", "-crf", "18", "-preset", "medium",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
     ] + audio_args(loudness) + [output_path]
@@ -142,12 +156,14 @@ def main():
                         help="what is in the video: food, people or other")
     parser.add_argument("--no-loudness", action="store_true",
                         help="keep the original audio volume")
+    parser.add_argument("--skin", choices=SKIN.keys(), default="off",
+                        help="make skin tones brighter")
     args = parser.parse_args()
 
     try:
         enhance(args.input, args.output, args.preset, args.shorts,
                 lambda percent: print("\r%3d%%" % percent, end=""),
-                args.look, not args.no_loudness)
+                args.look, not args.no_loudness, args.skin)
     except RuntimeError as error:
         print("\nError:", error)
         sys.exit(1)

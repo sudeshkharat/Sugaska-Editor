@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 from ai_enhance import MODELS, REALESRGAN, make_stage
-from enhance import LOOKS, PRESETS, run_ffmpeg
+from enhance import LOOKS, PRESETS, SKIN, look_filters, run_ffmpeg
 
 # Big photos are made smaller first (longest side 1024) so the AI step is fast
 # and fits in 4 GB of graphics memory. After the 4x boost it is up to 4096 pixels.
@@ -27,7 +27,7 @@ SMALL_FILTER = "scale=w='min(1024,iw)':h='min(1024,ih)':force_original_aspect_ra
 
 
 def enhance_photo(input_path, output_path, preset="none", look="other",
-                  faces=False, use_ai=True, on_progress=None):
+                  faces=False, use_ai=True, on_progress=None, skin="off"):
     """on_progress(message, percent) is called while it works."""
     if use_ai and not os.path.exists(REALESRGAN):
         raise RuntimeError("Real-ESRGAN not found at " + REALESRGAN +
@@ -38,7 +38,7 @@ def enhance_photo(input_path, output_path, preset="none", look="other",
         # Without AI: just fix the lighting and colours, keep the size
         if not use_ai:
             report = make_stage(on_progress, "Fixing lighting and colours", 0, 100)
-            filters = PRESETS[preset] + LOOKS[look]
+            filters = PRESETS[preset] + look_filters(look, skin)
             command = ["ffmpeg", "-y", "-i", input_path]
             if filters:
                 command += ["-vf", ",".join(filters)]
@@ -80,8 +80,9 @@ def enhance_photo(input_path, output_path, preset="none", look="other",
         # 4. colour look, save as high quality JPG
         make_stage(on_progress, "Step %d of %d: final colours" % (total_steps, total_steps), 92, 100)
         command = ["ffmpeg", "-y", "-i", current]
-        if LOOKS[look]:
-            command += ["-vf", ",".join(LOOKS[look])]
+        colours = look_filters(look, skin)
+        if colours:
+            command += ["-vf", ",".join(colours)]
         run_ffmpeg(command + ["-qscale:v", "2", output_path])
         if on_progress:
             on_progress("Finished", 100)
@@ -97,11 +98,13 @@ def main():
     parser.add_argument("--look", choices=LOOKS.keys(), default="other")
     parser.add_argument("--faces", action="store_true", help="restore faces (GFPGAN)")
     parser.add_argument("--no-ai", action="store_true", help="only fix lighting and colours")
+    parser.add_argument("--skin", choices=SKIN.keys(), default="off", help="make skin tones brighter")
     args = parser.parse_args()
     try:
         enhance_photo(args.input, args.output, args.preset, args.look, args.faces,
                       not args.no_ai,
-                      lambda message, percent: print("%3d%%  %s" % (percent, message)))
+                      lambda message, percent: print("%3d%%  %s" % (percent, message)),
+                      args.skin)
     except RuntimeError as error:
         print("Error:", error)
         sys.exit(1)

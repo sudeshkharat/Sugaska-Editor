@@ -12,7 +12,7 @@ import uuid
 from flask import Flask, jsonify, request, send_from_directory
 
 from ai_enhance import ai_enhance
-from enhance import LOOKS, PRESETS, enhance
+from enhance import LOOKS, PRESETS, SKIN, enhance
 from photo_enhance import enhance_photo
 
 app = Flask(__name__)
@@ -38,15 +38,15 @@ def process(job_id, kind, input_path, output_path, options):
     try:
         if kind == "photo":
             enhance_photo(input_path, output_path, options["preset"], options["look"],
-                          options["faces"], options["ai"], on_progress)
+                          options["faces"], options["ai"], on_progress, options["skin"])
         elif options["ai"]:
             ai_enhance(input_path, output_path, options["preset"], options["faces"],
-                       on_progress, options["look"], options["loudness"])
+                       on_progress, options["look"], options["loudness"], options["skin"])
         else:
             on_progress("Fixing lighting and quality", 0)
             enhance(input_path, output_path, options["preset"], options["shorts"],
                     lambda percent: on_progress("Fixing lighting and quality", percent),
-                    options["look"], options["loudness"])
+                    options["look"], options["loudness"], options["skin"])
         job["status"] = "done"
         job["percent"] = 100
         job["message"] = "Finished"
@@ -72,6 +72,10 @@ def start():
     if look not in LOOKS:
         look = "other"
 
+    skin = request.form.get("skin", "off")
+    if skin not in SKIN:
+        skin = "off"
+
     # keep the file type of a photo; videos are always saved as .mp4
     if kind == "photo":
         ext = os.path.splitext(upload.filename)[1].lower()
@@ -90,6 +94,7 @@ def start():
     options = {
         "preset": preset,
         "look": look,
+        "skin": skin,
         "ai": "ai" in request.form,
         "faces": "faces" in request.form,
         "shorts": "shorts" in request.form,
