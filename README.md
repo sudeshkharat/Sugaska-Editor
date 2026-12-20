@@ -17,18 +17,22 @@ Fix lighting and quality of videos for YouTube Shorts (like Remini, but for vide
 
 Makes blurry faces clear. It runs after the AI boost, so it is slower still.
 
-1. Install PyTorch with CUDA from https://pytorch.org (pick Windows, Pip, CUDA).
+Use **Python 3.10 or 3.11** (3.12 and newer fail to install GFPGAN).
+
+1. Install PyTorch with CUDA (version 2.5.1; newer versions cannot load GFPGAN's model files):
+
+       pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
+
 2. `pip install -r requirements-faces.txt`
-3. Run with `--faces` (command line) or tick "Restore faces" (web page).
+3. One-line fix: open `basicsr/data/degradations.py` inside your Python
+   `site-packages` folder and change `torchvision.transforms.functional_tensor`
+   to `torchvision.transforms.functional`.
+4. Run with `--faces` (command line) or tick "Restore faces" (web page).
 
-The first run downloads the GFPGAN model (about 350 MB) by itself.
+The first run downloads the GFPGAN model (about 330 MB) by itself.
 
-Known problems (not tested by me, these are common reports from other users):
-- `pip install gfpgan` can fail while building `basicsr`
-  (`KeyError: '__version__'`). Python 3.10 or 3.11 usually avoids this.
-- After install you may see `No module named 'torchvision.transforms.functional_tensor'`.
-  Open the file named in the error (`basicsr/data/degradations.py`) and change
-  `functional_tensor` to `functional`.
+Tested on Linux (CPU) with Python 3.11 and the steps above: the model loads and
+runs on frames. Not tested on Windows or with a real face video yet.
 
 ## Use it
 
