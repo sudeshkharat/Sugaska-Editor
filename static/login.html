@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sugaska Editor - Log in</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <img id="logo" src="/static/logo.png" alt="Sugaska logo" onerror="this.style.display='none'">
+    <div>
+      <h1>Sugaska Editor</h1>
+      <p>Please log in</p>
+    </div>
+  </header>
+  <main>
+    <form class="card" method="post" action="/login">
+      <label class="field">Password
+        <input type="password" name="password" autofocus required>
+      </label>
+      <p id="wrong" class="wrong" hidden>Wrong password. Please try again.</p>
+      <button type="submit">Log in</button>
+    </form>
+  </main>
+  <script>
+    if (location.search.indexOf("wrong=1") !== -1) {
+      document.getElementById("wrong").hidden = false;
+    }
+  </script>
+</body>
+</html>

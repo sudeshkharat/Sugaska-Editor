@@ -3,3 +3,4 @@ tools/
 __pycache__/
 *.mp4
 gfpgan/
+password.txt

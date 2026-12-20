@@ -27,7 +27,45 @@ Then open http://localhost:5000 in your browser. Stop the app with `Ctrl+C`.
     .\venv\Scripts\Activate.ps1
     python -m pip install -r requirements.txt
 
+(this also installs `waitress`, the server used when sharing)
+
 (then follow the setup steps below for ffmpeg and Real-ESRGAN)
+
+## Share it with family in another city (private, with Tailscale)
+
+Tailscale is a free app that makes a private network between your laptop and
+the devices you invite. Nobody else on the internet can reach your laptop.
+Family only opens the app in a browser, and your laptop's GPU does the work.
+
+**One time, on your laptop**
+1. Make a file called `password.txt` in the project folder with a password on one
+   line (long and hard to guess). It is never uploaded to GitHub. Tell your
+   family the password by phone, not in a public chat. To change it, edit the
+   file and restart the app.
+2. Install Tailscale from https://tailscale.com/download and sign in.
+3. In Windows: Settings > System > Power > set sleep to **Never** while plugged in.
+   Keep the charger connected and the vents clear.
+
+**For each family member**
+1. They install Tailscale on their phone or computer and sign in (any account).
+2. On your laptop's Tailscale admin page (https://login.tailscale.com/admin/machines)
+   click the three dots next to your laptop > **Share** and send them the link.
+   They accept it. They only see this one laptop, not your other devices.
+3. They open `http://<your laptop name>:5000` in a browser (the name is shown in
+   Tailscale) and type the password.
+
+**Every time you want it available:** start the app (see Quick start). The first
+time, Windows may ask to allow Python through the firewall: choose Private networks.
+
+I wrote these Tailscale steps from how it is documented. I have not tried them.
+
+**How the app keeps it safe**
+- Without `password.txt` the app only listens on your own computer.
+- With a password, each person only sees their own uploads and results.
+- One job runs at a time, others wait in line (so the 4 GB graphics card is not overloaded).
+- Each person can have one job at a time. Uploads are limited to 500 MB.
+- Finished files are deleted after 2 hours, and everything is cleared when the app starts.
+- 8 wrong passwords from one place means a 10 minute wait.
 
 ## Setup (Windows laptop with RTX 3050)
 

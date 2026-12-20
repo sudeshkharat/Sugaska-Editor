@@ -130,7 +130,9 @@ form.onsubmit = function (event) {
 
   request.onload = function () {
     if (request.status !== 200) {
-      showError("Upload failed. Please try again.");
+      var text = "Upload failed. Please try again.";
+      try { text = JSON.parse(request.responseText).error || JSON.parse(request.responseText).message || text; } catch (e) {}
+      showError(text);
       return;
     }
     startTime = Date.now();
@@ -149,7 +151,12 @@ function checkJob(id) {
   fetch("/status/" + id)
     .then(function (response) { return response.json(); })
     .then(function (job) {
-      if (job.status === "working") {
+      if (job.status === "waiting") {
+        showProgress(job.message, 0);
+        timeText.textContent = "";
+        setTimeout(function () { checkJob(id); }, 2000);
+        startTime = Date.now();          // the timer starts when the work starts
+      } else if (job.status === "working") {
         showProgress(job.message, job.percent);
         var elapsed = (Date.now() - startTime) / 1000;
         var text = "Time: " + formatTime(elapsed);
