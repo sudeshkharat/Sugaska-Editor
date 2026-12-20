@@ -8,6 +8,7 @@ Steps:
 
 Usage:
     python ai_enhance.py input.mp4 output.mp4 --preset dark
+    python ai_enhance.py input.mp4 output.mp4 --preset dark --faces
 """
 
 import argparse
@@ -43,7 +44,7 @@ def run(command):
         raise RuntimeError("Command failed: " + command[0])
 
 
-def ai_enhance(input_path, output_path, preset="normal"):
+def ai_enhance(input_path, output_path, preset="normal", faces=False):
     if not os.path.exists(REALESRGAN):
         raise RuntimeError("Real-ESRGAN not found at " + REALESRGAN +
                            ". Follow the steps in README.md first.")
@@ -51,8 +52,10 @@ def ai_enhance(input_path, output_path, preset="normal"):
     work = tempfile.mkdtemp()
     frames = os.path.join(work, "frames")
     better = os.path.join(work, "better")
+    face_fixed = os.path.join(work, "faces")
     os.makedirs(frames)
     os.makedirs(better)
+    os.makedirs(face_fixed)
 
     try:
         # 1. video -> small frames, with the lighting preset applied
@@ -64,9 +67,16 @@ def ai_enhance(input_path, output_path, preset="normal"):
         run([REALESRGAN, "-i", frames, "-o", better,
              "-n", "realesr-animevideov3", "-s", "2", "-f", "jpg"])
 
+        # 2b. optional: make blurry faces clear with GFPGAN
+        final_frames = better
+        if faces:
+            from face_restore import restore_faces
+            restore_faces(better, face_fixed)
+            final_frames = face_fixed
+
         # 3. frames -> video, take the audio from the original (if it has any)
         run(["ffmpeg", "-y", "-framerate", get_fps(input_path),
-             "-i", os.path.join(better, "%06d.jpg"),
+             "-i", os.path.join(final_frames, "%06d.jpg"),
              "-i", input_path,
              "-map", "0:v", "-map", "1:a?",
              "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
@@ -80,9 +90,11 @@ def main():
     parser.add_argument("input")
     parser.add_argument("output")
     parser.add_argument("--preset", choices=PRESETS.keys(), default="normal")
+    parser.add_argument("--faces", action="store_true",
+                        help="also restore faces with GFPGAN (slower)")
     args = parser.parse_args()
     try:
-        ai_enhance(args.input, args.output, args.preset)
+        ai_enhance(args.input, args.output, args.preset, args.faces)
     except RuntimeError as error:
         print("Error:", error)
         sys.exit(1)

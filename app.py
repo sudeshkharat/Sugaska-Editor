@@ -49,6 +49,7 @@ PAGE = """
     </label>
     <label><input type="checkbox" name="shorts" checked> Make vertical for Shorts (1080x1920)</label>
     <label><input type="checkbox" name="ai"> AI quality boost (slow, needs GPU setup)</label>
+    <label><input type="checkbox" name="faces"> Restore faces (needs AI boost, slower)</label>
     <button type="submit">Enhance</button>
   </form>
 
@@ -86,10 +87,10 @@ PAGE = """
 """
 
 
-def process(job_id, input_path, output_path, preset, shorts, use_ai):
+def process(job_id, input_path, output_path, preset, shorts, use_ai, faces):
     try:
         if use_ai:
-            ai_enhance(input_path, output_path, preset)
+            ai_enhance(input_path, output_path, preset, faces)
         elif not enhance(input_path, output_path, preset, shorts):
             raise RuntimeError("ffmpeg failed")
         jobs[job_id] = "done"
@@ -118,7 +119,8 @@ def start():
     # AI mode always makes vertical 1080x1920, so "shorts" only matters without AI
     thread = threading.Thread(target=process, args=(
         job_id, input_path, output_path, preset,
-        "shorts" in request.form, "ai" in request.form))
+        "shorts" in request.form, "ai" in request.form,
+        "faces" in request.form))
     thread.start()
     return jsonify(id=job_id)
 

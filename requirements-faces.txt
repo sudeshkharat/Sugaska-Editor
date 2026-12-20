@@ -1,0 +1,6 @@
+# Extra packages for face restoration (only needed for --faces).
+# Install PyTorch with CUDA first, using the command from https://pytorch.org
+# (choose: Stable, Windows, Pip, Python, CUDA) and then run:
+#     pip install -r requirements-faces.txt
+gfpgan
+opencv-python
