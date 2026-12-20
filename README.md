@@ -121,6 +121,11 @@ your computer).
 darker so the average brightness is about right. A clip that is already fine is
 left alone. It never pushes very hard (that would add noise).
 
+**Steady shaky video** (videos only: Off / Light / Normal / Strong) measures how the
+camera moved and cancels it. It zooms in a little so there are no black edges,
+and more for Strong. It runs first, so the other fixes work on the steady video.
+Pans and walking shots are smoothed, not removed.
+
 **Skin brightness** (Off / Slight / More) lifts skin tones. It works on the whole
 picture, not only faces. The Food look leaves skin colours alone on purpose.
 
@@ -132,6 +137,7 @@ Command line:
     python ai_enhance.py in.mp4 out.mp4 --look food                # AI boost, slow
     python ai_enhance.py in.mp4 out.mp4 --look people --faces      # AI + faces
     python photo_enhance.py photo.jpg better.jpg --look people --faces
+    python stabilize.py shaky.mp4 steady.mp4 --strength normal
 
 Extra fixes (`--preset`): `none`, `normal`, `dark`, `bright`, `sharp`.
 Add `--no-loudness` to keep the original volume, `--auto` for auto lighting,

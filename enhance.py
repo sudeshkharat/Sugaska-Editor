@@ -135,14 +135,14 @@ def get_duration(video):
         return 0
 
 
-def run_ffmpeg(command, duration=0, on_progress=None):
+def run_ffmpeg(command, duration=0, on_progress=None, cwd=None):
     """
     Run an ffmpeg command. While it runs, call on_progress(percent) (0-100).
     Raises RuntimeError if ffmpeg fails.
     """
     command = command[:1] + ["-progress", "pipe:1", "-nostats", "-loglevel", "error"] + command[1:]
     process = subprocess.Popen(command, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True)
+                               stderr=subprocess.STDOUT, text=True, cwd=cwd)
     error_lines = []
     for line in process.stdout:
         line = line.strip()

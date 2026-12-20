@@ -21,6 +21,7 @@ from flask import Flask, abort, jsonify, redirect, request, send_from_directory,
 from ai_enhance import ai_enhance
 from enhance import LOOKS, PRESETS, SKIN, enhance
 from photo_enhance import enhance_photo
+from stabilize import STRENGTHS, stabilize
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SUGASKA_SECRET") or secrets.token_hex(32)
@@ -62,17 +63,26 @@ def process(job_id, kind, input_path, output_path, options):
         job["message"] = message
         job["percent"] = round(percent, 1)
 
+    steady_path = input_path + ".steady.mp4"
     try:
+        report = on_progress
+        # Stabilizing (videos only) takes the first 30% of the progress bar
+        if kind == "video" and options["stabilize"] != "off":
+            stabilize(input_path, steady_path, options["stabilize"],
+                      lambda message, percent: on_progress(message, percent * 0.3))
+            input_path = steady_path
+            report = lambda message, percent: on_progress(message, 30 + percent * 0.7)
+
         if kind == "photo":
             enhance_photo(input_path, output_path, options["preset"], options["look"],
-                          options["faces"], options["ai"], on_progress, options["skin"], options["auto"])
+                          options["faces"], options["ai"], report, options["skin"], options["auto"])
         elif options["ai"]:
             ai_enhance(input_path, output_path, options["preset"], options["faces"],
-                       on_progress, options["look"], options["loudness"], options["skin"], options["auto"])
+                       report, options["look"], options["loudness"], options["skin"], options["auto"])
         else:
-            on_progress("Fixing lighting and quality", 0)
+            report("Fixing lighting and quality", 0)
             enhance(input_path, output_path, options["preset"], options["shorts"],
-                    lambda percent: on_progress("Fixing lighting and quality", percent),
+                    lambda percent: report("Fixing lighting and quality", percent),
                     options["look"], options["loudness"], options["skin"], options["auto"])
         job["status"] = "done"
         job["percent"] = 100
@@ -80,6 +90,8 @@ def process(job_id, kind, input_path, output_path, options):
     except Exception as error:
         job["status"] = "error"
         job["message"] = str(error)
+    if os.path.exists(steady_path):
+        os.remove(steady_path)
     job["finished"] = time.time()
 
 
@@ -188,6 +200,9 @@ def start():
     skin = request.form.get("skin", "off")
     if skin not in SKIN:
         skin = "off"
+    steady = request.form.get("stabilize", "off")
+    if steady not in STRENGTHS:
+        steady = "off"
 
     # keep the file type of a photo; videos are always saved as .mp4
     if kind == "photo":
@@ -208,6 +223,7 @@ def start():
         "preset": preset,
         "look": look,
         "skin": skin,
+        "stabilize": steady,
         "auto": "auto" in request.form,
         "ai": "ai" in request.form,
         "faces": "faces" in request.form,
